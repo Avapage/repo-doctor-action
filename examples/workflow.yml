@@ -1,0 +1,16 @@
+# Copy into your repo as .github/workflows/repo-health.yml
+name: Repo health
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  doctor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Avapage/repo-doctor-action@v1
+        with:
+          path: "."
+          fail-under: "60"

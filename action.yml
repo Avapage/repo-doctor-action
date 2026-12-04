@@ -1,0 +1,45 @@
+name: "Repo Doctor"
+description: "Score any repository's public health (README, license, tests, CI, releases) and fail the build below your threshold"
+author: "Avapage"
+branding:
+  icon: "activity"
+  color: "green"
+inputs:
+  path:
+    description: "Path of the repository checkout to check"
+    required: false
+    default: "."
+  fail-under:
+    description: "Fail the step when the health score is below this number"
+    required: false
+    default: "50"
+  python-version:
+    description: "Python version used to run repo-doctor"
+    required: false
+    default: "3.12"
+outputs:
+  score:
+    description: "The repository health score, 0 to 100"
+    value: ${{ steps.check.outputs.score }}
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install repo-doctor
+      shell: bash
+      run: pip install "git+https://github.com/Avapage/repo-doctor@v0.1.0"
+    - name: Run the checkup
+      id: check
+      shell: bash
+      run: |
+        repo-doctor check "${{ inputs.path }}" --json > /tmp/repo-doctor.json || true
+        SCORE=$(python3 -c "import json; print(json.load(open('/tmp/repo-doctor.json'))['score'])")
+        echo "score=$SCORE" >> "$GITHUB_OUTPUT"
+        echo "Repository health score: $SCORE / 100 (threshold ${{ inputs.fail-under }})"
+        python3 -c "import json; [print(('PASS' if c['passed'] else 'FAIL'), c['name'], '-', c['detail']) for c in json.load(open('/tmp/repo-doctor.json'))['checks']]"
+        if [ "$SCORE" -lt "${{ inputs.fail-under }}" ]; then
+          echo "::error::Score $SCORE is below the threshold ${{ inputs.fail-under }}"
+          exit 1
+        fi
